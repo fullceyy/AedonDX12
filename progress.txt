@@ -1,0 +1,44 @@
+Progress - 2026-12-04
+
+Build setup
+- CMake + Ninja + MSVC, build settings in CMakePresets.json (debug / release / profile).
+- d3dx12.h comes from Microsoft's DirectX-Headers repo (CMake downloads it, pinned to v1.721.2).
+- Include <directx/d3d12.h> before other DirectX headers (the newer copy has to load first).
+- Shader compilation commented out until shaders/Triangle.hlsl exists.
+- Added a precompiled header (src/pch.h): Windows, DirectX and standard headers.
+
+Code
+- Started src/platform/WindowsWindow.h (window size, HWND, fullscreen rect).
+- Still to do: replace main() with wWinMain (the link step fails without it).
+- Still to do: work through the TODO list in main.cpp (window, device, queue, swap chain...).
+
+Editor (VSCodium)
+- CMake Tools: stopped the auto output window, configure-on-save, and auto-editing of CMakeLists.
+- clangd: reads build/debug (.clangd), hides unused warnings, no longer adds includes by itself.
+- Colors: yellow template <>, italic T. Italic class/struct names on trial.
+
+Learned
+- What PCH, WIN32_LEAN_AND_MEAN, NOMINMAX and UINT are.
+- Which D3D12 objects belong to the renderer and which to the window/swap chain.
+- The tutorial is slightly dated (d3dx12 location, FXC -> DXC), but its DX12 concepts are still current.
+
+https://www.3dgep.com/learning-directx-12-1/#preamble
+
+Progress - 2026-12-05
+
+Code
+- Renamed WindowInformation -> WindowData.
+- Added src/platform/WindowsWindow.cpp with a constructor that takes WindowData (body still empty).
+- Added a commented-out wWinMain stub at the bottom of main.cpp (main() removed).
+- Still to do: add WindowsWindow.cpp to add_executable in CMakeLists.txt (only main.cpp is built now).
+- Still to do: finish wWinMain. The correct signature is
+  wWinMain(HINSTANCE, HINSTANCE, PWSTR, int), not the LPSTR version in the stub.
+- Still to do: WindowsWindow destructor is declared but not defined.
+
+Learned
+- Notes in DX12.txt: which objects belong to the renderer and which to the window/swap chain,
+  command queue vs command list, and what a fence is (CPU/GPU sync point).
+
+Next
+- Get wWinMain building, then register the window class, create the window,
+  write WndProc (WM_DESTROY -> PostQuitMessage) and a message loop. Goal: an empty window that closes cleanly.

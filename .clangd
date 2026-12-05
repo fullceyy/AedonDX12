@@ -1,0 +1,5 @@
+CompileFlags:
+  CompilationDatabase: build/debug
+
+Diagnostics:
+  Suppress: [unused-variable, unused-parameter, unused-private-field]

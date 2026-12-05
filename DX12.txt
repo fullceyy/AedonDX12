@@ -1,0 +1,93 @@
+COM objects:
+    Component Object Model, every D3D12 object is a COM object(device, cmd q, swap chain, resource, fence etc.)
+    
+    You get Interface Pointer.
+    
+    You never new or delete it. Object usually frees itself.
+    
+    It counts it's own references.
+    
+    Interfaces are identified by GUIDs and versioned by number. (ID3D12Device, ID3D12Device1, ..., ID3D12Device10):
+    each newer one adds methods. You get a newer version from older one through QueryInterface(). The IID_PPV_ARGS(&ptr)
+    macro will be seen everywhere and passes the right GUID and ptr for you.
+
+    Functions return HRESULT, an error code. Check it with Failed(hr) or SUCCEEDED(hr).
+
+ComPtr:
+    A smart pointer that is similar to sharedPtr, however it adds ref and releases automatically.
+    it uses refcount inside the COM object, rather than it's own.
+    Dereferencing via & actually releases whatever pointer holds, call addressof()
+
+Important components:
+
+// Abstract Interfaces
+DXGI Factory - enumerates adapters (gpu, monitor), supports transition miedzy fullscreen & minimized modes.
+    most importantly binds the window to the swap chain.
+
+Adapter - gpu representation, retrieve info. memory, device ID, feature support, perf. characteristics.
+    In practice, you use adapter to create object that is used more often, -- DEVICE.
+
+Device - unlike adapter, it's a logical interface, it allows you to directly operate on gpu.
+    Allocation, manage res. via descriptors, create pipeline states, root signatures etc.;
+
+┌───────────────────────┬─────────────────────────────────────────────────────┐
+│        Object         │                     What it is                      │
+├───────────────────────┼─────────────────────────────────────────────────────┤
+│ g_Device              │ Your connection to the GPU. One per app, no matter  │
+│                       │ how many windows.                                   │
+├───────────────────────┼─────────────────────────────────────────────────────┤
+│ g_CommandQueue        │ Where you submit GPU work.                          │
+├───────────────────────┼─────────────────────────────────────────────────────┤
+│ g_CommandList         │ Where you record GPU commands.                      │
+├───────────────────────┼─────────────────────────────────────────────────────┤
+│ g_CommandAllocators[] │ Memory for the commands, one per frame in flight.   │
+├───────────────────────┼─────────────────────────────────────────────────────┤
+│ g_RTVDescriptorSize   │ A fixed number the device gives you. It's a GPU     │
+│                       │ property, not a window property.                    │
+└───────────────────────┴─────────────────────────────────────────────────────┘
+
+Tied to the window (its "output surface"):
+
+┌──────────────────────────┬──────────────────────────────────────────────────┐
+│          Object          │                       Why                        │
+├──────────────────────────┼──────────────────────────────────────────────────┤
+│ g_SwapChain              │ Created from the HWND. It's the set of images    │
+│                          │ shown in that window.                            │
+├──────────────────────────┼──────────────────────────────────────────────────┤
+│ g_BackBuffers[]          │ The images inside the swap chain; their size     │
+│                          │ matches the window.                              │
+├──────────────────────────┼──────────────────────────────────────────────────┤
+│ g_RTVDescriptorHeap      │ Holds the "render target views" pointing at      │
+│                          │ those back buffers.                              │
+├──────────────────────────┼──────────────────────────────────────────────────┤
+│ g_CurrentBackBufferIndex │ Which back buffer you're drawing to this frame.  │
+└──────────────────────────┴──────────────────────────────────────────────────┘
+
+OFF-NOTE: All buffer and texture resources are referenced using ID3D12Resource interface.
+
+A common split once you move away from globals:
+- WindowsWindow: HWND, size, the rect for fullscreen toggling. Pure Windows stuff, no DirectX.
+- Renderer (or Device): device, command queue, command lists and allocators, and later the fence used to sync with the GPU.
+- SwapChain: swap chain, back buffers, RTV heap, current index. Created from the window's HWND and the renderer's command queue.
+
+Once the adapters are ready, the next step is to determine what you need to exec. on GPU(Device):
+
+In DX the process is handled by separate objects called "Command Queue" and "Command List".
+They are responsible for writing commands into GPU memory and executing them.
+
+Command queue exec.'s commands like this:
+    After writing all the instructions you cmd list, call Close() and then pass it to the queue.
+    
+    GPUs support parallel execution relative to different queues, which means you can use mult.
+    queues simultaneously. For example: 1 for Graphics ppl, other for Compute ppl operations.
+
+The primary challenge with GPU execution is synchronization miedzy GPU & CPU.
+By creating a queue of instructions in GPU memory, you can tell GPU a point in cmd sequence,
+where it should wait. This synchronization point is called "FENCE".
+
+OFF_NOTE: Fence is also useful when you need to synchronize GPU queues, not only CPU & GPU.
+
+Once GPU exec.'d all instructions up to Fence, resume CPU executions.
+
+
+
