@@ -1,0 +1,85 @@
+Ch2. Matrix Algebra
+
+@MATRIX:
+
+An m x n matrix M is a rectangular array with `m` rows and `n` columns.
+
+The numbers in the matrix are called `elements` or `entries`.
+
+We identify a singular element by using Mij notation, where i is the row & j is the column.
+
+Single row | single column matrices, they can also be referred as row|column vectors.
+Therefore in that case, we do not require a double notation of the matrix element.
+
+To multiply A * B, each row of A is dot-producted with each column of B, so row of A must --
+-- have the same number of entries as column of B. In other words, A's col count must equal --
+-- B's row count, and the result has A's row count and B's col count. (m x n) x (n x p) = m x p
+
+It's not commutative. AB =/= BA
+
+@VECTOR-MATRIX MULTIPLICATION:
+
+Multiplying a row vector u = (x, y, z) by a matrix A gives:
+    x × (row 1 of A) + y × (row 2 of A) + z × (row 3 of A)
+Each coordinate of u says how much of the matching row to take, and you add the scaled rows together.
+
+@IDENTITY MATRIX:
+In other words, multiplying a matrix by the identity matrix does not change the
+matrix. The identity matrix can be thought of as the number 1 for matrices.
+
+@INVERSE OF A MATRIX:
+
+1. Only square matrices have inverses; therefore if we speak of inverses, we assume square matrix.
+2. If M is n x n Matrix, inverse is defined as M^-1.
+3. Not every square matrix has an inverse. A matrix that does have an inverse is called invertible,
+    matrix that does not have inverse is called singular.
+4. The inverse is unique when it exists.
+5. Multiplying origin Matrix n x n M by M^-1 results in the Identity Matrix a.k.a MM^-1 = I.
+
+For small matrices (sizes 4x4 and smaller), the adjoint method is computationally efficient. 
+For larger matrices, other methods are used like Gaussian elimination. 
+However, the matrices we are concerned about in 3D computer graphics have special forms, 
+which enable us to determine the inverse formulas ahead of time, so that we do not need to waste CPU cycles --
+-- finding the inverse of a general matrix.
+
+@DIRECTX MATH MATRICES
+
+We usually work around 4x4 matrices or 1x4 row vectors.
+
+XMMATRIX class is used to represent 4x4 matrix, which is defined in DirectXMath.h; 
+It uses 4 XMVECTOR instances to use SIMD. Moreover the class also provides operator overloads.
+
+Just like in XMVECTOR case of declaring class members a.k.a XMFLOATn,
+we should declare XMFLOAT4X4 to store matrices as a class data members.
+
+We use the following method to load data from XMFLOAT4X4 into XMMATRIX:
+
+    inline XMMATRIX XM_CALLCONV XMLoadFloat4x4(const XMFLOAT4X4* pSource);
+
+We use the following method to store data from XMMATRIX into XMFLOAT4X4:
+
+    inline void XM_CALLCONV XMStoreFloat4x4(XMFLOAT4X4* pDestination, FXMMATRIX M);
+
+Useful matrix-related function calls:
+
+XMMATRIX XM_CALLCONV XMMatrixIdentity(); // Returns the identity matrix I
+
+bool XM_CALLCONV XMMatrixIsIdentity( // Returns true if M is the identity matrix
+FXMMATRIX M);  // Input M
+
+XMMATRIX XM_CALLCONV XMMatrixMultiply( // Returns the matrix product AB
+FXMMATRIX A, // Input A
+CXMMATRIX B); // Input B
+
+XMMATRIX XM_CALLCONV XMMatrixTranspose( // Returns MT
+FXMMATRIX M); // Input M
+
+XMVECTOR XM_CALLCONV XMMatrixDeterminant( // Returns (det M, det M, det M, det M)
+FXMMATRIX M); // Input M
+
+XMMATRIX XM_CALLCONV XMMatrixInverse( // Returns M-1
+XMVECTOR* pDeterminant, // Input (det M, det M, det M, det M)
+FXMMATRIX M); // Input M
+
+Assuming there are no more than two additional FXMVECTOR parameters in total to the function, 
+the first XMMATRIX should be of type FXMMATRIX, and any other XMMATRIX should be of type CXMMATRIX.

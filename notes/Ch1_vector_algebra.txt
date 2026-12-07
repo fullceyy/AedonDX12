@@ -1,0 +1,158 @@
+Ch1. Vector Algebra
+
+@VECTORS:
+
+Vectors measure both magnitude and direction. (Magnitude = length, direction = where)
+
+Vectors are indpendent of their position, 2 vectors (u, v) are equal,
+as long as their direction & length are the same, in that case, starting point of u & v,
+does not matter.
+
+Vector has a `standard position`, it's a position, where the vectors tail
+coincides with the origin of the 2/3D coordinate system. (0, 0, 0)[origin].
+
+Frame - represents a coordinate system, in the specific manner a.k.a different
+representation of x, y directions. Therefore the `vector` does not change 
+it's magnitude & direction based on the frame's representation, 
+it only changes it's coordinates. It's IMPORTANT to understand, because it means,
+that whenever we identify a vector by coordinates, it's coordinates are only
+relative to the described frame.
+
+For example: take a vector 1 unit long that points into screen.
+
+In a right-handed frame (OpenGL convention: x right, y up, z out of the screen), it's (0, 0, -1)
+In a left-handed frame (DirectX convention: x right, y up, z into the screen), it's (0, 0, 1)
+
+Vector's magnitude & direction is the same, what changes are coordinates that are relative to frame.
+
+Often in 3D Computer Graphics, we will be utilizing different frames of reference,
+hence it's important to keep track of which frame a vector's coordinates are relative to.
+Additionally, must learn to convert vector from one frame to another.
+
+u = (1, 2, 3) v = (1, 2, 3), k = 3
+Addition: u + v = (2, 4, 6)
+Scalar mult.: kv = (3, 6, 9)
+Subtraction: u - v = u + (-1 * v) = u + (-v) = u: (1, 2, 3) | v: (-1, -2, -3) = 0 (zero-vector)
+
+IMPORTANT: v - u results in arrow that goes from u to v.
+If u and v are points on map, u (1,3) | v(3, 2)
+v - u, tells you how to walk from u to v: 3 - 1, 2 - 3 = (2, -1)
+2 steps to right, 1 step down. A simpler way to remember is destination - start,
+if v is destination and u is start, and you want to get from start to destination,
+then you do destination - start a.k.a v - u.
+
+@DOT PRODUCT:
+
+How much do two arrows point the same way?
+You give to dot product equation two vectors and it gives back one number,
+for unit vectors, the returned value is in the range of [-1, 1].
+u = (1, 0)
+v = (0.6, 0.8)
+dot(a, b) = 1 * 0.6 + 0 * 0.8 = 0.6
+0.6 means mostly the same direction.
+
+In graphics, the dot product is mostly used as a "facing test":
+
+How much is this surface facing the light? → brightness
+Is this surface facing the camera? → draw it or skip it
+Is this object in front of me? → game logic
+
+In terms of surface brightness, dot product accomplishes it's result following
+these procedures:
+
+Light position	  dot(N, L)	   Result
+straight above	      1	       fully lit
+at an angle (60°)	 0.5	   half as bright
+at the side	          0	       dark
+below	             −0.7	   negative, clamped to 0, so dark via max(dot(...), 0)
+
+float diffuse = max(dot(N, L), 0.0); 
+
+where N is table normal pointing direction a.k.a (0, 1, 0)vector UPWARDS.
+where L is a vector drawn from surface to the light source, for example if the light source --
+-- is straight above, then we draw a normalized direction vector from surface to the light a.k.a (0, 1, 0);
+
+then dot product does (0*0, 1*1, 0*0) = 0 + 1 + 0 = 1; which results in the surface being fully lit
+
+So following the books explanation:
+
+If u * v = 0, then vectors are ortogonal (perpendicular to each other) forming 90deg angle.
+If u * v > 0, then vectors form acute angle, meaning they pretty almost pointing at the same direction.
+If u * v < 0, then vectors form obtuse angle, meaning that they are opposite to each other.
+
+@ORTHOGONALIZATION:
+A set of vectors are called `orthonormal` if the vectors are mutually orthogonal to each other.
+Some times we get set of vectors that are ALMOST orthonormal, however due to computing/rounding errors,
+the set becomes slightly skewed one way or another. For example: { (0, 1), (1, 0), (0, -1), (-1, 0) } ->
+rounding errors later -> { (0, 1.1), (1, 0.1), (0.1, -1), (-1.1, 0) }.
+
+Suppose we have to orthogonalize set of vectors {V0, V1} in 2D space into an orthonormal set {W0, W1},
+where V0 = (1, 0), V1 = (0.2, 1) leans slightly right by x(0.2) and W0/1 is finished orthonormal set.
+
+W0 = V0 -> W0 = (1, 0), then we have to find how much V1 leans into direction of V0, for that --
+-- we can compute the dot product between W0 & V1 a.k.a W0 * V1 = (1 * 0.2 + 0 * 1) = 0.2,
+so V1 leans into direction of V0 by 0.2 unit. After that we need to remove that lean from orthonormal set.
+
+W1 = V1 - dot(W0, V1) = (0.2, 1) - (0.2, 0) = (0, 1)W1
+
+Now orthonormal set is {W0, W1} a.k.a { (1, 0), (0, 1) };
+
+Gram-Schmidt Orthogonalization process.
+
+@CROSS PRODUCT:
+
+A trick to remember the order:
+
+Write the axes in a loop: x → y → z → x → y
+
+x component: next come y, z → uy·vz − uz·vy
+y component: next come z, x → uz·vx − ux·vz
+z component: next come x, y → ux·vy − uy·vx
+
+The pattern is always "u's first letter × v's second letter, minus the reverse" if U x V.
+
+@DIRECTX MATH VECTORS:
+
+In DirectX Math, the core type is `XMVECTOR`, which maps to SIMD hardware registers.
+This is a 128-bit type that can process 4 floats of 32-bits with a single SIMD instruction.
+_m128 -> simd prefix. Use this type of 3D or 2D vectors, just zero out what is not needed & ignore it.
+
+XMVECTOR must be 16-byte aligned, it's first byte must sit at an address that is multiple of 16.
+If the XMVECTOR is not 16-byte aligned, then `movaps`(alignment-assuming) instruction of CPU will crash the program,
+or it will just have to perform `movups`(non alignment-assuming) instruction to fetch two different blocks containing --
+-- data related to singular XMVECTOR object.
+
+In summary:
+    1. Use XMVECTOR for local and global variables.
+    2. Use XMFLOAT2/3/4 for class data members.
+    3. Use loading functions to convert from XMFLOATn to XMVECTOR before doing calculations, in order to utilize SIMD.
+    4. Do calculations with XMVECTOR instances.
+    5. Use storage functions to convert from XMVECTOR to XMFLOATn.
+
+We use following methods to load data from XMFLOATn to XMVECTOR:
+
+    XMVECTOR XM_CALLCONV XMLoadFloat`n`(const XMFLOAT`n` *pSource);
+
+vice-versa:
+
+    void XM_CALLCONV XMStoreFloat`n`(XMFLOAT`n` *pDestination, FXMVECTOR V);
+
+For the cases to work with 1 component:
+
+    float XM_CALLCONV XMVectorGetX/Y/Z/W(FXMVECTOR V);
+    XMVECTOR XM_CALLCONV XMVectorSetX/Y/Z/W(FXMVECTOR V, float x/y/z/w);
+
+FXMVECTOR, GXMVECTOR, HXMVECTOR and CXMVECTOR are typedefs. 
+DirectXMath defines each one as either XMVECTOR (pass by value, in a register) or const XMVECTOR& (pass by reference, through memory), 
+depending on the platform you're compiling for. 
+The letters correspond to argument positions:
+
+F: positions 1–3. Registers on every platform that supports it. (FXMVECTOR)
+G: position 4. Registers on ARM and vectorcall, a reference elsewhere. (GXMVECTOR)
+H: positions 5–6. Registers with vectorcall, a reference elsewhere. (HXMVECTOR)
+C: position 7+. Always const XMVECTOR&, because no platform has registers left by then. (CXMVECTOR)
+
+Constant XMVECTOR instances should use the XMVECTOR32F type.
+
+`Epsilon` utilized when comparing two floats with each other, as the floating-point error is constant issue.
+Since we cannot compare values directly, we use approximate comparison, by declaring epsilon & assigning tolerance buffer.
