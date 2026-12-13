@@ -11,6 +11,18 @@
 [] Update & Render
 [] Handle resizing
 [] Handle full-screen toggling
+
+Book version:
+
+[] Create the ID3D12Device using the D3D12CreateDevice function.
+[] Create an ID3D12Fence object.
+[] Create the command queue, command list allocator, and main command list.
+[] Describe and create the swap chain.
+[] Create the descriptor heaps the application requires.
+[] Resize the back buffer and create a render target view to the back buffer.
+[] Create the depth/stencil buffer and its associated depth/stencil view.
+[] Set the viewport and scissor rectangles. 
+
 */
 
 #include "platform/WindowsWindow.h"

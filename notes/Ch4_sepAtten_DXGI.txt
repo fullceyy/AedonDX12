@@ -1,0 +1,64 @@
+@DIRECTX GRAPHICS INTERFACE
+
+One of the key DXGI interfaces --> `IDXGIFactory`
+
+`IDXGIFactory` -(helps to create)-> `IDXGISwapChain` interface
+
+display adapater is usually physical hardware(a.k.a GPU),
+however there are cases of emulated software adapater via system WARP.
+
+Adapter represented by `IDXGIAdapter` interface.
+
+we can go through all adapters on the system via factory->EnumAdapters()
+
+`IDXGIOutput` interface, Each adapters has list of outputs (a.k.a monitors)
+
+to get output we do adapter->EnumOutputs()
+
+OFF-NOTE: I think most of these interfaces have a dedicated struct that is --
+-- something like DXGI_(SOMETHING)_DESC
+    DXGI_OUTPUT_DESC
+    DXGI_ADAPTER_DESC
+
+Each output has a set of display modes it supports.
+    DXGI_MODE_DESC
+
+@RESIDENCY
+
+D3D 12, apps manage resource residency, essentially when a GPU resource
+is loaded & evicted on demand, so that there are enough GPU memory for all --
+-- the resources.
+
+Game level/area changes are good examples of times to change resource residency.
+
+By default, resource is a resident when created & evicted when destroyed,
+however we can manually control that process.
+
+    `MakeResident() & Evict()`
+
+@RESOURCES
+
+2 kinds: 1. Buffers, 2. Textures;
+
+Buffers - arrays of data elements of specified type.
+
+Textures - store grid of image data(NOT ALWAYS).
+
+For performance we want to keep resources in VRAM, however it is possible for
+-- GPU to read from system memory over PCI EXPRESS bus.
+
+@@COMMITED RESOURCES
+Backed by newly allocated heap when created, so in that sense, heap & resource --
+-- are a single coupled entity. Expensive, should create comm. resource at load time.
+
+@@PLACED RESOURCES
+Allocate one big heap via CreateHeap(), then put resources inside of that allocated --
+-- arena. Memory(heap) is allocated at load time, so creating & destroying resources --
+-- does not introduce memory allocation overhead.
+
+Memory aliasing: resources that are never used at the same time can share the same --
+-- memory, instead of needing more memory, if the heap size is not enough.
+
+
+
+

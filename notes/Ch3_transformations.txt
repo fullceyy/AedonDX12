@@ -1,0 +1,39 @@
+Ch3. Transformations
+
+@LINEAR TRANSFORMATION:
+
+τ(tau) = transformation;
+
+Me: What does it mean to be linear? does it mean that it follows a specific pattern?
+
+Claude: Yes, in a way. Linear means the function follows one specific, very simple pattern: 
+
+    `the output changes in exact proportion to the input.`
+
+Double the input and the output doubles. Add two inputs and the outputs add.
+
+@MATRIX REPRESENTATION:
+
+u = (x, y, z)3D, it can also be written as u = (x, y, z) = xi + yj + zk = x(1, 0, 0) + y (0, 1, 0) + z (0, 0, 1);
+Where i, j, k are the standard basis vectors for R^3, which are aimed at working coordinate axes.
+
+@SCALING:
+
+S(i) = (Sx * 1, Sy0, Sz0) = (Sx, 0, 0)
+S(j) = (Sx0, Sy * 1, Sz0) = (0, Sy, 0)
+S(k) = (Sx0, Sy0, Sz * 1) = (0, 0, Sz)
+
+This is the matrix reprenstation of the scale, to get the inverse do 1/Sx,y,z to each scale component.
+
+Imagine we would like to scale a square, whose min(-4, -4, 0) & max(4, 4, 0), by 0.5 `x` axis, 2.0 `y` axis, `z` axis unchanged.
+Then the scale matrix would look like this:
+    (.5, 0, 0)
+    (0, 2, 0)  == Sm
+    (0, 0, 1)
+
+To actually scale the square, we multiply both min and max points by that scale matrix:
+    (-4, -4, 0) * Sm = [(-4 * .5 + -4 * 0 + 0 * 0), (-4 * 0 + -4 * 2 + 0 * 0), (-4 * 0 + -4 * 0 + 0 * 1)] = [(-2), (-8), (0)]
+    (4, 4, 0) * Sm = [(4 * .5 + 4 * 0 + 0 * 0), (4 * 0 + 4 * 2 + 0 * 0), (4 * 0 + 4 * 0 + 0 * 1)] = [(2), (8), (0)]
+
+@ROTATION:
+

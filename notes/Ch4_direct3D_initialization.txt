@@ -1,0 +1,270 @@
+Ch4. Direct3D Initialization
+
+@COM:
+    `Component Object Model`
+
+It's a technology that allows directx to work on any programming language &
+have backwards compatibility.
+
+Referred to as an `Interface`, can be thought of as cpp class.
+
+MUST-KNOW:
+    We obtain pointers to COM interfaces through special functions or by the --
+    -- methods of another COM interface, we do not create COM interface with --
+    -- the `new` cpp keyword.
+
+    They are reference counted.
+    
+    When we are done, call Release() method. They all inherit from central --
+    `IUnknown` which contains pure virtual methods AddRef() & Release().
+
+    HOWEVER, Windows Runtime Library (WRL), provides WRL::ComPtr class,
+    which can be thought of as a smart pointer from COM objects.
+    When a comptr instance goes out of scope, it automatically calls release,
+    which either decrements refCount or if refCount == 0 delete this;
+
+    The 3 main ComPtr methods:
+
+    1. Get() Returns underlying ptr to COM Interface.
+    2. GetAddressOf() Returns the address of underlying ptr.
+    3. Reset() sets the comptr instance to nullptr & decrements refCount.
+
+@TEXTURE FORMATS:
+
+A 2D Texture is a matrix of data elements. One use for 2D textures is to store --
+-- 2D image data, where each element in the texture stores the color of a pixel.
+
+Textures are more general purpose than just storing image data.
+
+They can be arrays of data; can have mipmap levels, and GPU can apply filters to it.
+
+It can only store data elements which begin on DXGI_FORMAT, examples:
+    1. DXGI_FORMAT_R32G32B32_FLOAT: Each component 32-bit floating point.
+    2. DXGI_FORMAT_R16G16B16A16_UNORM: Each cp. 16-bit, includes alpha, [0, 1] range.
+    3. DXGI_FORMAT_R32G32_UINT: Each cp. 32-bit uint.
+    4. DXGI_FORMAT_R8G8B8A8_UNORM: [0,1] ranged, each el. has 4 8-bit unsigned component.
+    5. DXGI_FORMAT_R8G8B8A8_SNORM: [-1,1] range since signed, 8-bit signed component.
+    6. DXGI_FORMAT_R8G8B8A8_SINT: [-128,127] since signed, 8-bit signed component.
+    7. DXGI_FORMAT_R8G8B8A8_UINT: [0,255] since unsigned, 8-bit unsigned component.
+
+However, as we said earlier, textures do not need to store color information --
+-- even though the format names suggest that they do; for example:
+    DXGI_FORMAT_R32G32B32_FLOAT
+has 3 floating point components & can therefore store any 3D vector with --
+-- floating point coordinates. 
+
+There are also `typeless` formats, where we reserve memory & then specify --
+-- how to reinterpret the data at a later time,
+when the texture is bound to the pipeline; for example:
+    DXGI_FORMAT_R16G16B16A16_TYPELESS
+4 16-bit components, but no specification what type of data.
+
+We will see in Chapter 6 that the DXGI_FORMAT enumerated type is also used to
+describe vertex data formats and index data formats.
+
+@THE SWAP CHAIN & PAGE FLIPPING:
+
+We can draw an entire frame of animation into an off-screen texture called
+    `back buffer`
+Once the entire frame finished being drawn, it can be presented to the screen.
+
+In order to implement a swap chain, we need two texture buffers maintained --
+-- by the hardware, one is called `FRONT BUFFER`, while the other is `BACK BUFFER`.
+The front buffer stores the image data currently being displayed on the monitor,
+while the next frame of animation is being drawn to the back buffer.
+After the first swap, the roles change for buffers, front draws in the back,
+back displays the image to screen. Swapping the roles of the buffers is called
+    `presenting`
+It's an efficient operation, in which the ptr to the current front buffer, & 
+ptr to the current back buffer just need to be swapped.
+
+In Direct3D swap chain is represented by `IDXGISwapChain` interface.
+It stores ptrs to front & back buffer textures, provides resizing &
+presenting methods.
+
+2 buffers - double buffering. Usually enough.
+3 buffers - triple.
+
+texel == pixel in texture grid, a singular 2D cell.
+
+@DEPTH BUFFERING:
+    `Depth buffer`
+It's an example of a texture that does not contain image data,
+rather it contains depth information about a specific pixel.
+
+The possible depth range [0.0, 1.0], where:
+    0.0 - the closest an object can be in the view frustum to the viewer.
+    1.0 - the farthest an object in the view frustum can be to the viewer.
+
+It's 1x1 with display buffers (front & back), if back buffer is 12x12,
+then depth buffer has 12x12 depth entries.
+
+In order for D3D to determine which pixels are in front of another,
+it uses technique called `depth buffering` or `z-buffering`.
+
+The order in which we draw the objects does not matter to depth buffering.
+
+The depth buffer is a texture, so it must be created with certain data formats.
+Following:
+    1. DXGI_FORMAT_D32_FLOAT_S8X24_UINT:
+    32-bit floating point depth buffer, 8-bits(UINT) reserved for stencil buffer --
+    -- mapped to [0,255] range and 24-bits not used for padding.
+    
+    A correction to your summary: 
+    for GPU formats, "memory crash" isn't really the issue. 
+    Hardware designers just don't define formats that would need unaligned access. 
+    That's why DXGI has no 40-bit D32_S8 format.
+
+    2. DXGI_FORMAT_D32_FLOAT: 32-bit floating point depth buffer.
+
+    3. DXGI_FORMAT_D24_UNORM_S8_UINT: unsigned 24-bit depth buffer mapped to [0,1] --
+    -- range, with 8 bits (UINT) reserved for the stencil buffer mapped to [0,255].
+
+    4. DXGI_FORMAT_D16_UNORM: unsigned 16-bit depth buffer mapped to [0,1] (NORM).
+
+It's not required to have a stencil buffer, but if it does, stencil is always --
+-- attached to depth buffer. For example 32-bit format:
+    `DXGI_FORMAT_D24_UNORM_S8_UINT`
+Depth buffer 24-bit in the range of [0, 1] & 8-bit to stencil mapped [0, 255]
+Ch.11 explains stencil buffer.
+
+Q:
+What you get for it: 
+a 32-bit float depth instead of 24-bit UNORM, so more precision, 
+which matters for large view distances and reversed-Z. 
+You also get the simple aligned 64-bit layout we worked out earlier.
+
+How would different precisions for depth buffer display data?
+
+@RESOURCES & DESCRIPTORS:
+
+During rendering process gpu, reads and writes from the resources.
+a.k.a writing to depth, stencil, back buffers & reading from textures,
+position buffers etc.
+
+Before we issue a `draw command`, we need to BIND(link) the resources --
+-- to the rendering pipeline that are going to be referenced in that draw call.
+
+GPU resources are referenced via `descriptor` object.
+    lightweight struct that describes resource to GPU;
+
+We bind resources, such as descriptors, that will be referenced during draw call,
+to the rendering pipeline.
+
+OFF-NOTE:
+A view is a synonym for descriptor. The term “view” was used in previous
+versions of Direct3D, and it is still used in some parts of the Direct3D 12 API.
+We use both interchangeably in this book; for example, constant buffer view
+and constant buffer descriptor mean the same thing.
+
+Descriptors have types:
+    1. CBV/SRV/UAV: constant buffers, shader resources, unordered access resources.
+    All 3 of these can be stored in the same descriptor heap, hence they are grouped.
+
+    2. Sampler descriptors describe sampler resources(texturing).
+    
+    3. RTV descriptors describe render target resources(Render-Target-View).
+
+    4. DSV descriptors describe depth/stencil resources.
+
+A descriptor heap is an array of descriptors; it is the memory backing for all the --
+-- descriptors of a particular type that you specify.
+
+Each type of descriptor requires separate descriptor heap. It's also possible to --
+-- create multiple d-heaps for same type.
+
+The August 2009 SDK documentation says: “Creating a fully-typed resource
+  restricts the resource to the format it was created with. This enables the runtime
+  to optimize access […].” Therefore, you should only create a typeless resource if
+  you really need the flexibility they provide (the ability to reinterpret the data
+  in multiple ways with multiple views); otherwise, create a fully typed resource.
+  
+can you simply with few words tell me an example where typeless resource was --
+-- referenced by the two descriptors that describe different types?
+
+The classic example is a shadow map, which Luna covers in a later chapter.
+
+One texture is created as DXGI_FORMAT_R24G8_TYPELESS, and two descriptors point at it:
+
+┌──────────────────┬────────────┬───────────────────────┬────────────────────────────────┐
+│       Pass       │ Descriptor │    Format it uses     │            Used as             │
+├──────────────────┼────────────┼───────────────────────┼────────────────────────────────┤
+│ 1. Render the    │            │                       │ Depth buffer: the GPU writes   │
+│ scene from the   │ DSV        │ D24_UNORM_S8_UINT     │ depth into it                  │
+│ light            │            │                       │                                │
+├──────────────────┼────────────┼───────────────────────┼────────────────────────────────┤
+│ 2. Render the    │            │                       │ Texture: the pixel shader      │
+│ scene from the   │ SRV        │ R24_UNORM_X8_TYPELESS │ reads that depth to decide     │
+│ camera           │            │                       │ what's in shadow               │
+└──────────────────┴────────────┴───────────────────────┴────────────────────────────────┘
+
+The bytes are the same in both passes. The DSV tells the GPU to treat them as depth --
+-- and stencil, and the SRV tells it to treat the first 24 bits as a readable --
+-- texture value and ignore the other 8. 
+
+If the resource were created fully typed as D24_UNORM_S8_UINT, 
+you couldn't create that SRV, so it has to be typeless.
+
+For your D32 format the same pattern uses R32G8X24_TYPELESS, 
+with D32_FLOAT_S8X24_UINT for the DSV and R32_FLOAT_X8X24_TYPELESS for the SRV.
+
+@MULTISAMPLING THEORY:
+
+    `antialiasing` techniques
+
+Supersampling - scales the scene if 4x then 1920x1080 each multiplied by 2,
+hence we get 3840x2160, it's then rendered to the back buffer, then when we have to --
+-- pull image from the back buffer, we downsample it, such that 4 pixel block colors --
+-- are averaged together to get an averaged pixel color.
+
+Multisampling - doesn't really scale the scene, it keeps original resolution,
+but if 4x then single pixel is divided into 4 subpixels, each with own depth|stencil,
+meaning each pixel holds 4 samples. When a triangle is rendered, the pixel shader --
+-- runs once per pixel, then it shares the color information based on its subpixels --
+-- depth & stencil information(does the subpixel lie inside or outside of triangle).
+Then when we pull the back buffer, it averages out the single color based on subpixels.
+
+With the current hardware|montiors, the multisampling becoming less important,
+even being cost prohibitive in scenarios where the scaling is the same as resolution.
+In fact because of high-res monitors, pixel processing also becomes a signifant cost,
+which can be reduced with the new technique called VRS(variable-rate shading).
+
+@MULTISAMPLING IN D3D:
+
+    typedef struct DXGI_SAMPLE_DESC
+    {
+        UINT Count;
+        UINT Quality;
+    } DXGI_SAMPLE_DESC;
+
+Count   - number of samples per pixel.
+Quality - specification of desired quality level.
+
+We can actually query the number of quality levels for a given texture format &
+sample count using ID3D12Device::CheckFeatureSupport()
+
+    typedef struct D3D12_FEATURE_DATA_MULTISAMPLE_QUALITY_LEVELS 
+    {
+        DXGI_FORMAT Format;
+        UINT SampleCount;
+        D3D12_MULTISAMPLE_QUALITY_LEVELS_FLAG Flags;
+        UINT NumQualityLevels;
+    } D3D12_FEATURE_DATA_MULTISAMPLE_QUALITY_LEVELS;
+
+D3D12_FEATURE_DATA_MULTISAMPLE_QUALITY_LEVELS msQualityLevels;
+
+msQualityLevels.Format = mBackBufferFormat;
+msQualityLevels.SampleCount = 4;
+msQualityLevels.Flags = D3D12_MULTISAMPLE_QUALITY_LEVELS_FLAG_NONE;
+msQualityLevels.NumQualityLevels = 0;
+ThrowIfFailed(
+    md3dDevice->CheckFeatureSupport(
+        D3D12_FEATURE_MULTISAMPLE_QUALITY_LEVELS,
+        &msQualityLevels,
+        sizeof(msQualityLevels)
+        )
+    );
+
+A DXGI_SAMPLE_DESC structure needs to be filled out for both the swap chain
+buffers and the depth buffer. Both the back buffer and depth buffer must be
+created with the same multisampling settings.
