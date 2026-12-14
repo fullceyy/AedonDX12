@@ -1,0 +1,73 @@
+@CPU/GPU INTERACTION:
+
+CPU/GPU work in parallel, sometimes need to be sync'ed.
+Synchronizations are undesirable because it means one processing unit has to idle,
+while waiting on the other slave to finish it's task, it ruins parallelism.
+
+@COMMAND QUEUE & COMMAND LIST:
+
+GPU has `command queue`. CPU submits commands to queue through D3D API via --
+-- `command list`.
+
+Once cmd list is submitted it waits for in the queue for GPU to be ready to -- 
+-- process/execute it.
+
+If the cmd queue empty the GPU idles, conversely if cmd-q is full, the CPU --
+-- might idle at some point waiting for GPU.
+
+Any situation where one idles-waits for another unit is undesirable, therefore --
+-- the usual goal is to keep both units busy to take full advantage of the hardware --
+-- resources available.
+
+D3D12 cmd-q is `ID3D12CommandQueue` interface.
+
+It is created by filling out a D3D12_COMMAND_QUEUE_DESC structure & then calling --
+-- `ID3D12Device::CreateCommandQueue()`
+
+ComPtr Device dvc;
+ComPtr Cmd-q interface;
+CMD_Q_DESC qdesc {};
+qdesc.field = value;
+
+dvc->CreateCommandQueue(&qdesc, IID_PPV_ARGS(&interface));
+
+There are 3 cmd-q types this book talks about:
+    1. `D3D12_COMMAND_LIST_TYPE_DIRECT`: standard.
+
+    2. `D3D12_COMMAND_LIST_TYPE_COPY`: copy-queue, optimized for copying data from --
+    -- CPU to GPU asynchronously. For example, to avoid long load times, game can --
+    -- start rendering with low res textures using direct queue & asynchronously --
+    -- load high res textures via copy queue.
+
+    3. `D3D12_COMMAND_LIST_TYPE_COMPUTE`: implemnt a technique called "async compute".
+    Idea is to feed GPU some other compute task, which will be done in parallel to --
+    -- something being processed in direct queue. Ideal scenario that compute queue --
+    -- finishes before direct queue, or else we block & ruin parallelism.
+
+OFF-NOTE: I really wanted to know that one:
+    
+    `IID_PPV_ARGS(ppType)` expands to
+
+    __uuidof(**(ppType)), IID_PPV_ARGS_Helper(ppType)
+    
+    Where __uuidof() evaluates to  the COM interface ID of (**(ppType)).
+    The Helper function casts ppType to a void**. We use it a lot as --
+    -- most of the D3D 12 API calls have a parameter that requires COM ID of the --
+    -- interface we are creating & take a void**.
+
+1 of the primary methods of CommandQueue interface is `ExecuteCommandLists`,
+which adds the commands in the command lists to the queue:
+    (UINT count, // Number of commands lists in the array.
+    ID3D12CommandList *const *ppCommandLists // Ptr to the 1 el. in an array of list)
+
+CmdListVar->CommandName(params); // ONLY adds commands to the cmd list.
+
+After we are done with adding cmds to cmd list, we must tell it that we finished --
+-- recording cmds via
+
+CmdListVar->Close(); // must be closed before being passed to queue.
+
+THEN ExecuteCommandLists() methods adds the commands to the cmd-q & GPU works --
+-- with that said queue.
+
+STOPPED AT CMD ALLOCATOR 118 160/1092.

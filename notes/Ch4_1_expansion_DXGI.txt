@@ -1,0 +1,106 @@
+@DIRECTX GRAPHICS INTERFACE:
+
+One of the key DXGI interfaces --> `IDXGIFactory`
+
+`IDXGIFactory` -(helps to create)-> `IDXGISwapChain` interface
+
+display adapater is usually physical hardware(a.k.a GPU),
+however there are cases of emulated software adapater via system WARP.
+
+Adapter represented by `IDXGIAdapter` interface.
+
+we can go through all adapters on the system via factory->EnumAdapters()
+
+`IDXGIOutput` interface, Each adapters has list of outputs (a.k.a monitors)
+
+to get output we do adapter->EnumOutputs()
+
+OFF-NOTE: I think most of these interfaces have a dedicated struct that is --
+-- something like DXGI_(SOMETHING)_DESC
+    DXGI_OUTPUT_DESC
+    DXGI_ADAPTER_DESC
+
+Each output has a set of display modes it supports.
+    DXGI_MODE_DESC
+
+@RESIDENCY:
+
+D3D 12, apps manage resource residency, essentially when a GPU resource
+is loaded & evicted on demand, so that there are enough GPU memory for all --
+-- the resources.
+
+Game level/area changes are good examples of times to change resource residency.
+
+By default, resource is a resident when created & evicted when destroyed,
+however we can manually control that process.
+
+    `MakeResident() & Evict()`
+
+@RESOURCES:
+
+2 kinds: 1. Buffers, 2. Textures;
+
+Buffers - arrays of data elements of specified type.
+
+Textures - store grid of image data(NOT ALWAYS).
+
+For performance we want to keep resources in VRAM, however it is possible for
+-- GPU to read from system memory over PCI EXPRESS bus.
+
+@@COMMITED RESOURCES
+Backed by newly allocated heap when created, so in that sense, heap & resource --
+-- are a single coupled entity. Expensive, should create comm. resource at load time.
+
+@@PLACED RESOURCES
+Allocate one big heap via CreateHeap(), then put resources inside of that allocated --
+-- arena. Memory(heap) is allocated at load time, so creating & destroying resources --
+-- does not introduce memory allocation overhead.
+
+Memory aliasing: resources that are never used at the same time can share the same --
+-- memory, instead of needing more memory, if the heap size is not enough.
+
+Memory overlapping(aliasing) only works if the lifetimes of 2 objects within the frame --
+-- are not overlapping each other.
+
+@@RESERVED RESOURCES
+Virtual memory type system for GPU resources. It allows to create a very large res.,
+that does not occupy any or partial physical memory, by dividing it into `tiles` &
+inserting these tiles to physical memory on demand.
+
+[Sandy14] and [Cebenoyan14] both give video presentations
+(available online) on reserved resources (which were called tiled resources in
+Direct3D 11). Although these presentations were made for Direct3D 11, the ideas
+are the same as reserved resources.
+
+@COMMON HEAP TYPES:
+
+    1. `D3D12_HEAP_TYPE_DEFAULT`: store the resources in VRAM, which can only be --
+    -- read & written by GPU. Most efficient heap type.
+
+    2. `D3D12_HEAP_TYPE_UPLOAD`: that is the type of heap, which provides --
+    -- system memory, meaning a RAM chunk that implies it can be writeable from CPU.
+    It's specifically optimized for being read by the GPU over the PCIe bus.
+    It uses `write combining`, which batches memory writes into large chunks for --
+    --performance. Also the memory is uncached, meaning reading from that block --
+    -- through CPU would prove to be slow.
+
+    Every read goes all the way to RAM, with no cache line kept and no prefetching. 
+    Reading W-C memory also forces the CPU to flush its pending combined writes first. 
+    Each read therefore costs a full memory round trip, slower than a cached read.
+
+    Data that is frequently updated by the CPU (e.g., every frame) that needs --
+    -- to be read by the GPU would generally be stored in an upload heap.
+
+    3. `D3D12_HEAP_TYPE_READBACK`: where we allocate resources that will be the --
+    -- target of a GPU to CPU memcpy. This also target copying mem. over PCIe bus.
+    When GPU - CPU memcpy command is placed, it is important to know it will not --
+    -- take a place right away.
+
+    We need to structure code to not block CPU while waiting fro the GPU to do copy.
+    A common pattern is to accept readback latency(couple frames).
+
+    4. `D3D12_HEAP_TYPE_GPU_UPLOAD`: dev-only preview.
+    Provides pointer on CPU directly to VRAM & CPU can write directly to VRAM over PCIe.
+    Ideal for CPU writeable resources, update once per frame in VRAM, GPU reads --
+    -- directly from VRAM at high bandwidth. Another use case, we initialize static --
+    -- GPU resources directly from CPU avoiding heap overhead.
