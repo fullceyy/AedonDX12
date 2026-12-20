@@ -1,17 +1,17 @@
 cmake_minimum_required(VERSION 3.25)
-project(unnameddx12 LANGUAGES CXX)
+project(aedondx12 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
 # App related.
-add_executable(unnameddx12 WIN32 src/main.cpp)
-target_compile_definitions(unnameddx12 PRIVATE UNICODE _UNICODE NOMINMAX) # NOMINMAX calls for undefs in windows.h, windows.h doesn't even create min max;
-target_compile_options(unnameddx12 PRIVATE /W4 /permissive- /utf-8)
+add_executable(aedondx12 WIN32 src/main.cpp)
+target_compile_definitions(aedondx12 PRIVATE UNICODE _UNICODE NOMINMAX) # NOMINMAX calls for undefs in windows.h, windows.h doesn't even create min max;
+target_compile_options(aedondx12 PRIVATE /W4 /permissive- /utf-8)
 
-target_link_libraries(unnameddx12 PRIVATE d3d12 dxgi dxguid) # all from Windows SDK
-target_precompile_headers(unnameddx12 PRIVATE src/pch.h) # precompiled header a.k.a pch;
+target_link_libraries(aedondx12 PRIVATE d3d12 dxgi dxguid) # all from Windows SDK
+target_precompile_headers(aedondx12 PRIVATE src/pch.h) # precompiled header a.k.a pch;
 
 # D3DX12 helper library (d3dx12.h). Not part of the Windows SDK; it lives in
 # Microsoft's DirectX-Headers repo, downloaded at configure time and pinned to a release.
@@ -21,7 +21,7 @@ FetchContent_Declare(DirectX-Headers
     GIT_TAG        v1.721.2
     GIT_SHALLOW    TRUE)
 FetchContent_MakeAvailable(DirectX-Headers)
-target_link_libraries(unnameddx12 PRIVATE Microsoft::DirectX-Headers)
+target_link_libraries(aedondx12 PRIVATE Microsoft::DirectX-Headers)
 
 # Shaders, compiled at build time
 # find_program(DXC_EXECUTABLE dxc
@@ -43,4 +43,4 @@ target_link_libraries(unnameddx12 PRIVATE Microsoft::DirectX-Headers)
 # endforeach()
 
 # add_custom_target(shaders DEPENDS ${SHADER_BINS})
-# add_dependencies(unnameddx12 shaders)
+# add_dependencies(aedondx12 shaders)

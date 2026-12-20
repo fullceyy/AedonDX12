@@ -70,4 +70,91 @@ CmdListVar->Close(); // must be closed before being passed to queue.
 THEN ExecuteCommandLists() methods adds the commands to the cmd-q & GPU works --
 -- with that said queue.
 
-STOPPED AT CMD ALLOCATOR 118 160/1092.
+In order to record the commands, we need a memory backing class, which in our case --
+-- is called `command allocator`. When a cmd list is executed via `ExecuteCommandLists`, --
+-- the command queue will reference the commands in the allocator. It's created --
+-- through `ID3D12Device`:
+
+    dev->CreateCommandAllocator(cmd_list_type, addressof(cmdallocobject));
+
+CMD lists are also created from `ID3D12Device`:
+
+    dev->CreatecommandList(...);
+    args: 
+        nodemask = set to 0 for single gpu systems;
+        type = type of cmd list;
+        pCommandAllocator;
+        pInitialState = null for bundles, however there are special cases;
+        riid = COM ID of `ID3D12CommandList`;
+        ppCommandList = outputs a pointer to the created command list;
+
+It is possible to create multiple cmd lists that are associated with the same allocator,
+however we can only ever work with one list anyway. All cmd lists must be closed except --
+-- the one that is recording, hence, all the commands from list will be added to the --
+-- allocator contiguously.
+
+Record --> Execute --> Reset()
+
+Reset() puts the allocator in the same state as if it was just created.
+
+FOR MYSELF
+
+    ONE-TIME SETUP:
+    create device --> create cmd queue --> create fence --> create command allocator -->
+    create command list(you pass the allocator, the list starts out open i.e recording)
+
+    EVERY FRAME:
+    reset allocator --> reset list(with allocator) --> record commands(written into allocator memory) -->
+    close list --> queue executes list(GPU gets reference into the allocator) --> queue signals fence -->
+    GPU executes commands, then updates fence --> CPU waits on fence before reusing that allocator.
+
+    Every frame by claude:
+
+    1.reset the allocator (only if the fence shows the GPU has finished using it)
+    2. reset the list with that allocator (back to recording, writing into this allocator)
+    3. record commands: each call such as DrawInstanced or ResourceBarrier is encoded straight into the allocator's memory
+    4. close the list (Close(): recording finished, ready to submit)
+    5. queue->ExecuteCommandLists(count, lists): you pass an array of lists, and the queue sends the GPU references to where their commands sit in the allocator(s), in the order you gave them
+    6. queue->Signal(fence, value): puts a "set the fence to value" marker into the queue after those lists
+    7. GPU reads the commands from allocator memory and executes them; when it reaches the marker, the fence becomes value
+    8. CPU goes on to the next frame. Before reusing that allocator, it waits until the fence ≥ value (back to step 1)
+
+
+@CPU/GPU SYNCHRONIZATION:
+
+Fence is represented by the `ID3D12Fence` interface and is used to synchronize --
+-- the GPU & CPU.
+    `HRESULT ID3D12Device::CreateFence()`
+
+Fence object maintains UINT64 value, which is used as a tracking value for a specific --
+-- point in time.
+
+UINT64 fenceValue = 0;
+void FlushCommandQueue()
+{
+    fenceValue++;
+}
+
+    f = fence, fv = fence value.
+1. CPU submits ExecuteCommandLists, which then gives a referral to a list to a GPU queue.
+2. After we call ->close() & then ExecuteCommandLists(), we do signal(f, ++fv).
+3. now the queue is --> [DrawCallN1, DrawCallN2, set fv]
+4. if(mFence->GetCompletedValue() < fv) GPU hasn't finished draw calls,
+    mFence->SetEventOnCompletion(mCurrentFence, event); // ask to be woken at fv.
+    WaitForSingleObject(event, INFINITE);               // CPU sleeps here
+
+GPU only ever writes to fence, CPU only ever reads it. It lets CPU know how far --
+-- the GPU has got through the command queue. After recording & closing frame N's --
+-- command lists, the CPU submits them with ExecuteCommandLists(), then increments --
+-- its own counter and calls queue->Signal(f, fv). That call doesn't change the fence;
+it adds a "write this value" command to the end of the queue, after the frame's work.
+The GPU runs queue strictly in order, so it can only reach that signal command, only --
+-- after it executed all the calls submitted before. Meanwhile CPU carries on with --
+-- the next frame. Whenever it needs to reuse something from Frame N, frame's command --
+-- allocator or upload buffers, it checks GetCompletedValue(). If the fence reached --
+-- frame N's value, everything is free to reuse. If not, it sleeps on --
+-- SetEventOnCompletion() until the GPU gets there. Each frame signals a new,
+higher value, so every frame has it's own checkpoint, and the CPU only waits when the --
+-- GPU has fallen behind.
+
+
