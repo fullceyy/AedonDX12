@@ -157,4 +157,56 @@ The GPU runs queue strictly in order, so it can only reach that signal command, 
 higher value, so every frame has it's own checkpoint, and the CPU only waits when the --
 -- GPU has fallen behind.
 
+@RESOURCE TRANSITIONS:
+
+A resource transition is how you tell GPU that the resource that was previously used,
+is to be used in a different manner. That's needed because GPU is full of caches,
+and it may result in `read-after-write hazard`.
+
+Ex.:
+    Pass 1 (draw into T(render target)) -> Pass 2 (sample T(texture)) -> Stale/partial data
+
+    Pass 1 (draw into T(rt)) -> Barrier: RT -> SRV -> Pass 2 (sample T(tx)) -> correct data
+
+auto toRT = CD3DX12_RESOURCE_BARRIER::Transition(
+    backBuffer.Get(),
+    D3D12_RESOURCE_STATE_PRESENT,          // StateBefore: what it is now
+    D3D12_RESOURCE_STATE_RENDER_TARGET);   // StateAfter:  what it becomes
+cmdList->ResourceBarrier(1, &toRT);
+
+A barrier is a GPU command, not a CPU action. Like a draw, 
+it does nothing until the GPU reaches it in the queue. It doesn't block your C++ code. 
+This is different from a fence: 
+    a fence syncs the CPU with the GPU, 
+    while a barrier orders GPU work against other GPU work on a single resource.
+
+StateBefore must be the resource's real current state.
+
+Barriers aren't free. Each one may stall the GPU or trigger a decompression. 
+When several resources change state at the same point, 
+pass them all in one ResourceBarrier(count, array) call so the driver can combine the work.
+
+Read states can be combined. 
+A resource that's only read can be in several read states at once 
+(e.g. PIXEL_SHADER_RESOURCE | NON_PIXEL_SHADER_RESOURCE), 
+so it doesn't need barriers between different kinds of reads. 
+Writable states like RENDER_TARGET, UNORDERED_ACCESS and COPY_DEST must be exclusive.
+
+@MULTITHREADING WITH COMMANDS:
+
+D3D12 was designed for efficient multithreading.
+
+Generally each thread gets it's own command list, own allocator, 
+since both are not free-threaded. 
+
+However cmd queue is free-threaded, any thread can access it at the same time.
+
+For performance reasons, the application should specify the number of --
+-- command lists they will record concurrently (max. number).
+
+Once the reader is finished with this book, we recommend they study the Multithreading12 SDK
+sample to see how command lists can be generated in parallel. Applications that
+want to maximize system resources should use multithreading to take advantage
+of multiple CPU cores. 
+
 

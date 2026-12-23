@@ -1,7 +1,7 @@
 #pragma once
 
-#include <cstdint>
 #include <string>
+#include <format>
 
 #include <directx/d3d12.h>
 #include <windows.h>
@@ -11,8 +11,8 @@ namespace Aedon
 {
 // Book version:
 
-// [] Create the ID3D12Device using the D3D12CreateDevice function.
-// [] Create an ID3D12Fence object.
+// [x] Create the ID3D12Device using the D3D12CreateDevice function.
+// [x] Create an ID3D12Fence object.
 // [] Create the command queue, command list allocator, and main command list.
 // [] Describe and create the swap chain.
 // [] Create the descriptor heaps the application requires.
@@ -25,12 +25,14 @@ private:
     template <typename T>
     using ComPtr = Microsoft::WRL::ComPtr<T>;
 
-    ComPtr<ID3D12Device> mDevice;
+    ComPtr<IDXGIAdapter> mAdapter;
+    ComPtr<ID3D12Device> mStandardDevice;
+    ComPtr<ID3D12Device5> mDevice5;
     ComPtr<ID3D12Fence> mFence;
 
-    ComPtr<ID3D12CommandQueue> mCmdQ;
-    ComPtr<ID3D12CommandAllocator> mCmdAlloc;
-    ComPtr<ID3D12CommandList> mCmdList;
+    ComPtr<ID3D12CommandQueue> mCommandQueue;
+    ComPtr<ID3D12CommandAllocator> mDirectListAlloc;
+    ComPtr<ID3D12GraphicsCommandList6> mCommandList;
 public:
     ~GodClass()
     {
@@ -39,14 +41,24 @@ public:
     GodClass()
     {
         HRESULT r = E_FAIL; // an unspecified failure occurred during graphics initialization or rendering (E_FAIL)
-        ComPtr<IDXGIFactory6> dxgiFactory; // gpu choice + enumadpaters1 that skips software renderers.
-        r = CreateDXGIFactory2(0, IID_PPV_ARGS(&dxgiFactory));
+        UINT factoryFlags = 0;
+        #if defined(_DEBUG) || defined(DEBUG)
+            factoryFlags = DXGI_CREATE_FACTORY_DEBUG;
+            ComPtr<ID3D12Debug> debugInterface;
+            r = D3D12GetDebugInterface(IID_PPV_ARGS(&debugInterface));
+            if(FAILED(r))
+                throw std::exception("Failed to create ID3D12Debug interface!");
+
+            debugInterface->EnableDebugLayer();
+        #endif
+
+        ComPtr<IDXGIFactory6> dxgiFactory; // gpu choice + enumadpaters1 that skips software renderers, for swap chain.
+        r = CreateDXGIFactory2(factoryFlags, IID_PPV_ARGS(&dxgiFactory));
         if(FAILED(r))
             throw std::exception("Failed to create IDXGIFactory interface!");
         
-        IDXGIAdapter1* adapter = nullptr;
-        std::vector<IDXGIAdapter1*> adapterList;
-        
+        ComPtr<IDXGIAdapter1> adapter;
+        std::vector<ComPtr<IDXGIAdapter1>> adapterList;
         UINT loop_counter {0u};
         while(dxgiFactory->
             EnumAdapterByGpuPreference(loop_counter++, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE, IID_PPV_ARGS(&adapter)) != DXGI_ERROR_NOT_FOUND)
@@ -54,36 +66,37 @@ public:
             DXGI_ADAPTER_DESC1 desc {};
             adapter->GetDesc1(&desc);
 
-            std::wstring output = L"Adapter: ";
-            output += desc.Description;
-            output += L"\n";
+            if(desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE)
+            {
+                adapter.Reset();
+                continue;
+            }
 
-            OutputDebugString(output.c_str());
-
-            adapterList.emplace_back(adapter);
+            if(SUCCEEDED(D3D12CreateDevice(adapter.Get(), D3D_FEATURE_LEVEL_12_2, __uuidof(ID3D12Device), nullptr))) // just check if adapter supports 12_2.
+            {
+                adapterList.emplace_back(std::move(adapter)); // store it if it supports 12_2
+                OutputDebugStringW(std::format(L"Adapter, supports 12_2: {}\n", desc.Description).c_str());
+            }
         }
-        
-        adapter = nullptr;
 
+        if(adapterList.empty())
+            throw std::exception("No adapter connected to the machine supports 12_2!");
 
-        r = D3D12CreateDevice(nullptr, D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&mDevice)); // Query newer features, 11_0 makes sure it runs on everything.
+        r = D3D12CreateDevice(adapterList[0].Get(), D3D_FEATURE_LEVEL_12_2, IID_PPV_ARGS(&mStandardDevice)); // 12_2 for mesh shaders and Ray-Tracing. Preferred GPU.
         if(FAILED(r))
             throw std::exception("Failed to create ID3D12Device interface!");
-    
-        D3D_FEATURE_LEVEL levels[] =
-        {
-            D3D_FEATURE_LEVEL_11_0,
-            D3D_FEATURE_LEVEL_11_1,
-            D3D_FEATURE_LEVEL_12_0,
-            D3D_FEATURE_LEVEL_12_1,
-            D3D_FEATURE_LEVEL_12_2
-        };
 
-        D3D12_FEATURE_DATA_FEATURE_LEVELS fl {};
-        fl.NumFeatureLevels = static_cast<UINT>(std::size(levels));
-        fl.pFeatureLevelsRequested = levels;
-        mDevice->CheckFeatureSupport(D3D12_FEATURE_FEATURE_LEVELS, &fl, sizeof(fl));
-            
+        if(FAILED(mStandardDevice->QueryInterface(__uuidof(ID3D12Device5), reinterpret_cast<void**>(mDevice5.GetAddressOf()))))
+            OutputDebugStringW(L"First in line adapter does not support dev5 interface!\n");
+        
+        r = mStandardDevice->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&mFence));
+        if(FAILED(r))
+            throw std::exception("Failed to create ID3D12Fence interface!");
+    }
+
+    void CreateCommandObjects()
+    {
+        // Queue, Alloc, list.
     }
 };
 
