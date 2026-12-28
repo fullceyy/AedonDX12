@@ -17,10 +17,21 @@ namespace Aedon
 // [x] Create an ID3D12Fence object.
 // [x] Create the command queue, command list allocator, and main command list.
 // [x] Describe and create the swap chain.
-// [] Create the descriptor heaps the application requires.
-// [] Resize the back buffer and create a render target view to the back buffer.
-// [] Create the depth/stencil buffer and its associated depth/stencil view.
-// [] Set the viewport and scissor rectangles. 
+// [x] Create the descriptor heaps the application requires.
+// [x] Resize the back buffer and create a render target view to the back buffer.
+// [x] Create the depth/stencil buffer and its associated depth/stencil view.
+// [x] Set the viewport and scissor rectangles. 
+
+// [ ] Make the process DPI-aware.
+// [ ] Write the window procedure (WndProc) that handles messages.
+// [ ] Register a window class (WNDCLASSEXW).
+// [ ] Compute the outer window size from the desired client size (AdjustWindowRect).
+// [ ] Create the window (CreateWindowExW) and connect it to your class instance.
+// [ ] Show the window.
+// [ ] Run the message loop (PeekMessage game loop).
+// [ ] Handle WM_SIZE (resize) and WM_DESTROY (quit).
+// [ ] Set the entry point / subsystem in CMake.
+
 
 struct WindowData
 {
@@ -38,6 +49,7 @@ struct SwapChainAppDesc
 
 class ApplicationV1
 {
+    // Application holds a window, passes window data.
 private:
     WindowData mWindowData {};
     SwapChainAppDesc mSwapChainAppDesc {};
@@ -57,6 +69,7 @@ private:
     ComPtr<IDXGISwapChain4> mSwapChain4;
     std::uint32_t mCurrentBackBuffer = 0;
     ComPtr<ID3D12Resource> mSwapChainBuffers[SwapChainAppDesc::bufferCount];
+    ComPtr<ID3D12Resource> mDepthStencilBuffer;
 
     DescriptorHeapUtil mRtvDescriptorHeap;
     DescriptorHeapUtil mDsvDescriptorHeap;
@@ -71,6 +84,8 @@ public:
 
     CD3DX12_CPU_DESCRIPTOR_HANDLE GetCurrentBackBufferView() { return mRtvDescriptorHeap.GetCpuHandle(mCurrentBackBuffer); }
     CD3DX12_CPU_DESCRIPTOR_HANDLE GetDepthStencilView() { return mDsvDescriptorHeap.GetCpuHandle(0); }
+
+    void RunApp();
 };
 
 }

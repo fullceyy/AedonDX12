@@ -63,6 +63,49 @@ Aedon::ApplicationV1::ApplicationV1()
 
     mRtvDescriptorHeap.Init(mStandardDevice.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_RTV, mSwapChainAppDesc.bufferCount);
     mDsvDescriptorHeap.Init(mStandardDevice.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_DSV, 1);
+
+    for(auto i = 0u; i < SwapChainAppDesc::bufferCount; i++)
+    {
+        if(FAILED(mSwapChain4->GetBuffer(i, IID_PPV_ARGS(&mSwapChainBuffers[i]))))
+            throw std::exception("Failed to get buffer from SwapChain!");
+
+        mStandardDevice->CreateRenderTargetView(mSwapChainBuffers[i].Get(), nullptr, mRtvDescriptorHeap.GetCpuHandle(i));
+    }
+
+    D3D12_RESOURCE_DESC dsdesc {};
+    dsdesc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+    dsdesc.Width = mWindowData.width;
+    dsdesc.Height = mWindowData.height;
+    dsdesc.Alignment = 0;
+    dsdesc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
+    dsdesc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
+    dsdesc.Flags = D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL;
+    dsdesc.SampleDesc = (DXGI_SAMPLE_DESC){1, 0};
+    dsdesc.DepthOrArraySize = 1;
+    dsdesc.MipLevels = 1;
+
+    D3D12_CLEAR_VALUE cv { .Format = DXGI_FORMAT_D24_UNORM_S8_UINT, .DepthStencil = {.Depth = 1.f, .Stencil = 0} };
+
+    CD3DX12_HEAP_PROPERTIES hp(D3D12_HEAP_TYPE_DEFAULT);
+    r = mStandardDevice->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &dsdesc, D3D12_RESOURCE_STATE_COMMON, &cv, IID_PPV_ARGS(&mDepthStencilBuffer));
+    if(FAILED(r))
+        throw std::exception("Failed to create a committed resource for depth_stencil!");
+
+    mStandardDevice->CreateDepthStencilView(mDepthStencilBuffer.Get(), nullptr, GetDepthStencilView());
+
+    CD3DX12_RESOURCE_BARRIER rbt = CD3DX12_RESOURCE_BARRIER::Transition(mDepthStencilBuffer.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_DEPTH_WRITE);
+    mCommandList6->ResourceBarrier(1, &rbt);
+
+    D3D12_VIEWPORT viewport {};
+    viewport.Width = static_cast<float>(mWindowData.width);
+    viewport.Height = static_cast<float>(mWindowData.height);
+    viewport.TopLeftX = 0.f;
+    viewport.TopLeftY = 0.f;
+    viewport.MinDepth = 0.f;
+    viewport.MaxDepth = 1.f;
+
+    mCommandList6->RSSetViewports(1, &viewport);
+    // NO USE SCISSOR RECTANGLE, DON'T WANT IT.
 }
 
 void Aedon::ApplicationV1::CreateCommandObjects()
@@ -110,14 +153,5 @@ void Aedon::ApplicationV1::CreateSwapChain(IDXGIFactory6* pFactory) // I may hav
     
     if(FAILED(querySwapChain1->QueryInterface(__uuidof(IDXGISwapChain4), reinterpret_cast<void**>(mSwapChain4.ReleaseAndGetAddressOf()))))
         throw std::exception("Failed to query IDXGISwapChain4 interface!");
-
-    for(auto i = 0u; i < SwapChainAppDesc::bufferCount; i++)
-    {
-        if(FAILED(mSwapChain4->GetBuffer(i, IID_PPV_ARGS(&mSwapChainBuffers[i]))))
-            throw std::exception("Failed to get buffer from SwapChain!");
-
-        mStandardDevice->CreateRenderTargetView(mSwapChainBuffers[i].Get(), nullptr, mRtvDescriptorHeap.GetCpuHandle(0));
-    }
-
-
+    
 }
